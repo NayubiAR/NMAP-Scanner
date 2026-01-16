@@ -1,0 +1,119 @@
+===============================NMAP SHIT=============================
+_____________________________________________________________________
+1. Teknik Pemindaian Dasar (Scan Techniques)
+Ini menentukan cara Nmap berinteraksi dengan target (apakah mengirim paket setengah terbuka, lengkap, atau melalui protokol lain).
+
+-sS = TCP SYN Scan (Default): Cepat dan relatif tersembunyi karena tidak menyelesaikan koneksi TCP (Three-way handshake). Memerlukan akses root/sudo.
+
+-sT = TCP Connect Scan: Menyelesaikan koneksi TCP secara penuh. Digunakan jika Anda tidak punya akses root.
+
+-sU = UDP Scan: Memindai port UDP (seperti DNS, DHCP, SNMP). Biasanya jauh lebih lambat dari TCP.
+
+-sA = ACK Scan: Digunakan untuk memetakan aturan firewall (apakah port difilter atau tidak).
+_____________________________________________________________________
+2. Pemilihan Port (Port Selection)
+Menentukan port mana saja yang ingin Anda periksa.
+
+-p 80 = Hanya memindai port 80.
+
+-p 1-1024 = Memindai rentang port dari 1 sampai 1024.
+
+-p- = Memindai semua port (1-65.535). Wajib dilakukan di HTB agar tidak ada layanan tersembunyi yang terlewat.
+
+-F = Fast mode. Hanya memindai 100 port paling umum.
+
+--top-ports 1000 = Memindai jumlah X port yang paling populer.
+_____________________________________________________________________
+3. Deteksi Layanan dan Sistem Operasi
+Setelah port ditemukan terbuka, perintah ini digunakan untuk mencari tahu apa yang berjalan di sana.
+
+-sV = Service Version Detection. Menentukan versi perangkat lunak yang berjalan di port (misal: Apache 2.4.41).
+
+-O = OS Detection. Mencoba menebak Sistem Operasi yang digunakan target (Linux/Windows dan versinya).
+
+-A = Aggressive Scan. Mengaktifkan deteksi OS, deteksi versi, script scanning, dan traceroute sekaligus.
+_____________________________________________________________________
+4. Nmap Scripting Engine (NSE)
+NSE adalah salah satu fitur terkuat Nmap untuk melakukan automatisasi (vulnerability scanning).
+
+-sC = Menjalankan Default Scripts.
+
+--script=<nama_script> = Menjalankan script spesifik (contoh: --script=http-enum).
+
+--script=vuln = Memeriksa apakah target memiliki kerentanan (vulnerability) yang umum diketahui.
+_____________________________________________________________________
+5. Pengaturan Waktu dan Performa (Timing)
+
+Sangat krusial agar scan tidak terhenti atau diblokir.
+
+-T[0-5]: = Mengatur agresivitas waktu.
+
+-T0 (Paranoid) = Sangat lambat, untuk menghindari deteksi IDS.
+
+-T4 (Aggressive) = Standar untuk lab/HTB (cepat dan stabil).
+
+-T5 (Insane) = Sangat cepat, tapi sering tidak akurat karena paket bisa hilang.
+
+--min-rate <angka> = Memaksa Nmap mengirim minimal X paket per detik (Sangat berguna di HTB).
+
+-Pn = Menganggap host aktif. Jangan melakukan ping sebelum scan (Berguna jika target memblokir paket ICMP/Ping).
+_____________________________________________________________________
+6. Format Output
+Menyimpan hasil agar bisa dibaca kembali atau diolah alat lain.
+
+-oN <nama_file> = Output normal (seperti yang terlihat di terminal).
+
+-oX <nama_file> = Output format XML (bisa diimpor ke aplikasi lain seperti Zenmap atau Metasploit).
+
+-oG <nama_file> = Grepable format. Memudahkan pencarian kata kunci dengan perintah grep.
+
+-oA <nama_file> = Mengeluarkan ketiga format di atas secara bersamaan.
+_____________________________________________________________________
+
+===============================NMAP BASH LIST=============================
+1. Situasi: Pemetaan Jaringan (Network Discovery)
+Gunakan ini jika Anda berada di jaringan lokal dan ingin tahu IP mana saja yang sedang aktif tanpa melakukan pemindaian port secara detail.
+
+sudo nmap -sn 10.129.0.0/24	            Ping Scan: Hanya mengecek siapa saja yang "hidup" dalam satu subnet.
+
+sudo nmap -sn -PY 10.129.0.0/24	            SCTP INIT Ping: Lebih efektif menembus firewall yang memblokir ICMP (Ping biasa).
+__________________________________________________________________________
+2. Situasi: Target Terlindung Firewall (Evasion)
+Jika Anda merasa target memblokir IP Anda atau membatasi jumlah request, Anda perlu melakukan teknik tipuan.
+
+sudo nmap -f 10.129.12.20	              Fragmented Packets: Memecah paket menjadi bagian kecil agar tidak dikenali oleh Firewall/IDS.
+
+sudo nmap -D RND:10 10.129.12.20	      Decoy: Mengirim paket dari 10 IP acak palsu bersamaan dengan IP asli Anda agar target bingung mana penyerang aslinya.
+
+sudo nmap --source-port 53 10.129.12.20	      Spoof Source Port: Mengirim paket seolah-olah berasal dari port DNS (53), sering kali diperbolehkan oleh firewall lama.
+__________________________________________________________________________
+3. Situasi: Enumerasi Web (HTTP/HTTPS)
+Jika Anda menemukan port 80 atau 443 terbuka, gunakan script khusus untuk mencari folder tersembunyi atau informasi server.
+
+sudo nmap -p80,443 --script http-enum,http-title,http-methods 10.129.12.20
+
+	=http-enum: Mencari direktori umum (seperti /admin, /config).
+
+	=http-title: Mengambil judul halaman web.
+
+	=http-methods: Melihat metode HTTP yang diizinkan (GET, POST, PUT, DELETE).
+__________________________________________________________________________
+4. Situasi: Berburu Celah Keamanan (Vulnerability Scan)
+Gunakan ini jika Anda sudah tahu port yang terbuka dan ingin melihat apakah ada celah (CVE) yang sudah diketahui.
+
+sudo nmap --script vuln 10.129.12.20
+
+Catatan: Bash ini sangat "berisik" dan intensif. Di dunia nyata, ini bisa memicu alarm keamanan dengan cepat.
+__________________________________________________________________________
+5. Situasi: Enumerasi Layanan Spesifik (SMB & SSH)
+Layanan seperti SMB (port 445) sering kali menyimpan informasi sensitif di HTB.
+
+SMB (Windows)	  sudo nmap -p445 --script smb-os-discovery,smb-enum-shares 10.129.12.20
+SSH	          sudo nmap -p22 --script ssh-auth-methods,ssh2-enum-algos 10.129.12.20
+DNS	          sudo nmap -p53 --script dns-recursion,dns-zone-transfer 10.129.12.20
+__________________________________________________________________________
+
+
+
+
+NMAP Documentation https://nmap.org/book/toc.html
